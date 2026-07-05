@@ -43,6 +43,10 @@ const CHARACTER_ASSETS = {
     body: 'images/characters/cutouts/shen-feiyi.png',
     avatar: 'images/characters/avatars/shen-feiyi.png',
   },
+  相招: {
+    body: 'images/characters/cutouts/xiangzhao.png',
+    avatar: 'images/characters/avatars/xiangzhao.png',
+  },
 };
 
 const PLACEHOLDER_CHARACTER_COLORS = {
@@ -58,6 +62,9 @@ const PROP_ASSETS = {
   ch2XieSeatProps: 'images/scenes/ch2-xie-seat-props.jpg',
   ch2PropRackRedMud: 'images/scenes/ch2-prop-rack-red-mud.jpg',
   ch2DressingDoor: 'images/scenes/ch2-dressing-door.jpg',
+  ch3DressingRoom: 'images/scenes/ch3-dressing-room.jpg',
+  ch4OldCourtyard: 'images/scenes/ch4-old-courtyard.jpg',
+  ch4LuthierRoom: 'images/scenes/ch4-luthier-room.jpg',
 };
 
 const STORY_ATLAS = {
@@ -86,10 +93,22 @@ const STORY_ATLAS = {
     'images/characters/avatars/zhanggui.png': { x: 818, y: 1551, w: 160, h: 160 },
     'images/characters/avatars/zhaoxue.png': { x: 3, y: 1714, w: 160, h: 160 },
     'images/props/tongjing-nvgui.png': { x: 166, y: 1714, w: 177, h: 220 },
+    'images/characters/cutouts/xiangzhao.png': { x: 3, y: 1940, w: 189, h: 384 },
+    'images/characters/avatars/xiangzhao.png': { x: 195, y: 1940, w: 160, h: 160 },
   },
 };
 
 const CHANGELOG = [
+  {
+    version: '1.27',
+    date: '2026-07-05',
+    items: [
+      '根据飞书文档补入第三至第五章，新增妆阁搜证、东偏院追踪、老琴师琴房问询流程。',
+      '新增 AI 生成的妆阁、荒废偏院、老琴师琴房场景图，并压缩到移动端轻量尺寸。',
+      '新增相招 Q 版立绘和头像，并重新并入 story-atlas 合图，减少运行时图片请求。',
+      '新章节场景改为数据化声明背景与角色站位，后续章节和本地站位编辑更容易扩展。',
+    ],
+  },
   {
     version: '1.26',
     date: '2026-06-30',
@@ -706,6 +725,9 @@ export default class StoryEngine {
     if (speaker === '玩家' || speaker === '女主') {
       return '沈清和';
     }
+    if (speaker === '照雪') {
+      return '昭雪';
+    }
     return CHARACTER_ASSETS[speaker] || PLACEHOLDER_CHARACTER_COLORS[speaker] ? speaker : '';
   }
 
@@ -757,6 +779,7 @@ export default class StoryEngine {
 
   preloadAssets() {
     const promises = [];
+    this.assetPromises = promises;
     this.storyAtlas = this.loadImage(STORY_ATLAS.src, promises);
     this.loadPropImages(promises);
     this.loadCharacterImages();
@@ -768,16 +791,24 @@ export default class StoryEngine {
         this.changelogPage = 0;
         this.showToast('点击对话推进，点击发光区域调查');
       }
+      this.assetPromises = null;
     });
   }
 
   loadCharacterImages() {
     Object.entries(CHARACTER_ASSETS).forEach(([name, asset]) => {
       this.characterImages[name] = {
-        body: this.createAtlasSprite(asset.body),
-        avatar: this.createAtlasSprite(asset.avatar),
+        body: this.loadCharacterAsset(asset.body),
+        avatar: this.loadCharacterAsset(asset.avatar),
       };
     });
+  }
+
+  loadCharacterAsset(src) {
+    if (this.isAtlasAsset(src)) {
+      return this.createAtlasSprite(src);
+    }
+    return this.loadImage(src, this.assetPromises);
   }
 
   loadPropImages(promises) {
@@ -902,8 +933,9 @@ export default class StoryEngine {
     const isStageAfterDeath = this.isStageAfterDeathReveal();
     const usesStageArt = scene.id === 'stage-open' || scene.id === 'body-check';
     const usesBackstageRoom = this.isBackstageRoomScene(scene);
+    const usesGenericScene = this.isGenericImageScene(scene);
 
-    if (usesBackstageRoom) {
+    if (usesBackstageRoom || usesGenericScene) {
       this.drawBackstageRoomBackground(w * 0.06, stageTop, w * 0.88, stageH, scene);
     } else if (usesStageArt) {
       this.drawStageArtBackground(w * 0.06, stageTop, w * 0.88, stageH);
@@ -917,7 +949,9 @@ export default class StoryEngine {
       ctx.fillRect(w * 0.12, stageTop + stageH * 0.72, w * 0.76, stageH * 0.16);
     }
 
-    if (usesBackstageRoom) {
+    if (scene.characters) {
+      this.drawSceneCharactersFromData(scene, stageTop, stageH, characterScale, maxCharacterScale);
+    } else if (usesBackstageRoom) {
       this.drawBackstageRoomCharacters(stageTop, stageH, characterScale, maxCharacterScale);
     } else if (scene.id === 'front-door') {
       const showZhaoxue = isCharacterEditor || this.shouldShowZhaoxueAtDoor();
@@ -1056,11 +1090,17 @@ export default class StoryEngine {
     if (!scene) {
       return null;
     }
+    if (scene.backgroundKey && this.propImages[scene.backgroundKey]) {
+      return this.propImages[scene.backgroundKey];
+    }
     const imageKeyByVisual = {
       'ch2-backstage-room': 'ch2BackstageRoom',
       'ch2-xie-seat-props': 'ch2XieSeatProps',
       'ch2-prop-rack-red-mud': 'ch2PropRackRedMud',
       'ch2-dressing-door': 'ch2DressingDoor',
+      'ch3-dressing-room': 'ch3DressingRoom',
+      'ch4-old-courtyard': 'ch4OldCourtyard',
+      'ch4-luthier-room': 'ch4LuthierRoom',
     };
     const imageKeyByScene = {
       'backstage-room-entry': 'ch2BackstageRoom',
@@ -1069,6 +1109,15 @@ export default class StoryEngine {
       'backstage-deduction': 'ch2XieSeatProps',
       'backstage-red-mud': 'ch2PropRackRedMud',
       'backstage-dressing-door': 'ch2DressingDoor',
+      'dressing-room-dark': 'ch3DressingRoom',
+      'dressing-room-search': 'ch3DressingRoom',
+      'dressing-room-secret': 'ch3DressingRoom',
+      'theater-room-return': 'ch2PropRackRedMud',
+      'old-courtyard': 'ch4OldCourtyard',
+      'luthier-room-search': 'ch4LuthierRoom',
+      'old-courtyard-rain': 'ch4OldCourtyard',
+      'luthier-room-feiying': 'ch4LuthierRoom',
+      'luthier-room-confession': 'ch4LuthierRoom',
     };
     const key = imageKeyByVisual[scene.visual] || imageKeyByScene[scene.id] || 'ch2BackstageRoom';
     return this.propImages[key];
@@ -1116,6 +1165,47 @@ export default class StoryEngine {
     }
   }
 
+  drawSceneCharactersFromData(scene, stageTop, stageH, characterScale, maxCharacterScale) {
+    const w = this.width;
+    const entries = scene.characters || [];
+    entries.forEach((entry) => {
+      if (entry.showAfterStep && !this.editor.active && this.stepIndex < entry.showAfterStep) {
+        return;
+      }
+      if (entry.hideAfterStep && !this.editor.active && this.stepIndex >= entry.hideAfterStep) {
+        return;
+      }
+      const id = entry.id || this.characterIdFromName(entry.name);
+      this.queueCharacter(id, entry.name, w * entry.x, stageTop + stageH * entry.y, entry.color || '#7d2633', {
+        width: Math.min((entry.width || 88) * maxCharacterScale, w * (entry.wRatio || 0.082) * characterScale),
+        height: Math.min((entry.height || 120) * maxCharacterScale, stageH * (entry.hRatio || 0.35) * characterScale),
+        nameOffsetX: entry.nameOffsetX || 0,
+        nameOffsetY: entry.nameOffsetY || 0,
+        talkOffsetX: entry.talkOffsetX || 0,
+        talkOffsetY: entry.talkOffsetY || 0,
+        rotation: entry.rotation || 0,
+        flipX: Boolean(entry.flipX),
+      });
+    });
+  }
+
+  characterIdFromName(name) {
+    const ids = {
+      沈清和: 'shen-qinghe',
+      昭雪: 'zhaoxue',
+      掌柜: 'zhanggui',
+      小乙: 'xiaoyi',
+      绯萤: 'feiying',
+      相招: 'xiangzhao',
+      沈飞翊: 'shen-feiyi',
+      谢无咎: 'xie-wujiu',
+      女伶: 'nvling',
+      男伶: 'nanling',
+      小伶人: 'xiaolingren',
+    };
+    return ids[name] || name;
+  }
+
   shouldShowXiaoyi() {
     if (this.editor.active && this.editor.mode === 'character') {
       return true;
@@ -1155,6 +1245,10 @@ export default class StoryEngine {
 
   isBackstageRoomScene(scene) {
     return Boolean(scene && (scene.visual === 'backstage-room' || String(scene.visual || '').startsWith('ch2-')));
+  }
+
+  isGenericImageScene(scene) {
+    return Boolean(scene && (scene.backgroundKey || ['ch3-', 'ch4-', 'ch5-'].some((prefix) => String(scene.visual || '').startsWith(prefix))));
   }
 
   drawStageArtBackground(x, y, w, h) {
@@ -2442,8 +2536,10 @@ export default class StoryEngine {
 
     const cardX = x + 22;
     const cardW = w - 44;
-    const cardH = isPortrait ? 86 : 78;
-    const gap = 14;
+    const count = Math.max(1, this.chapters.length);
+    const availableH = h - 156;
+    const gap = count >= 5 ? 8 : 14;
+    const cardH = Math.max(isPortrait ? 58 : 56, Math.min(isPortrait ? 86 : 78, (availableH - gap * (count - 1)) / count));
     const startY = y + 92;
     this.chapters.forEach((chapter, index) => {
       const cy = startY + index * (cardH + gap);
@@ -2458,11 +2554,11 @@ export default class StoryEngine {
         selected ? 'rgba(226,196,140,0.9)' : 'rgba(126,111,92,0.62)'
       );
       ctx.fillStyle = selected ? '#ffe6b2' : '#fff1d5';
-      ctx.font = 'bold 17px Arial';
-      ctx.fillText(chapter.title || ('章节 ' + (index + 1)), cardX + 18, cy + 30);
+      ctx.font = 'bold ' + (cardH < 68 ? 14 : 17) + 'px Arial';
+      ctx.fillText(chapter.title || ('章节 ' + (index + 1)), cardX + 18, cy + (cardH < 68 ? 24 : 30));
       ctx.fillStyle = '#cfc4b8';
-      ctx.font = '13px Arial';
-      this.wrapText(chapter.subtitle || '', cardX + 18, cy + 53, cardW - 36, 18, 2);
+      ctx.font = (cardH < 68 ? 11 : 13) + 'px Arial';
+      this.wrapText(chapter.subtitle || '', cardX + 18, cy + (cardH < 68 ? 44 : 53), cardW - 118, 16, cardH < 68 ? 1 : 2);
       ctx.fillStyle = selected ? '#9fd1c8' : '#d5a764';
       ctx.font = '12px Arial';
       ctx.textAlign = 'right';
