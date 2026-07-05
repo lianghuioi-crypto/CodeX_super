@@ -100,6 +100,14 @@ const STORY_ATLAS = {
 
 const CHANGELOG = [
   {
+    version: '1.28',
+    date: '2026-07-05',
+    items: [
+      '修正第三章妆阁内昭雪与相招的登场时机，点击寻找昭雪后立即显示昭雪，相招首句台词出现时同步显示立绘。',
+      '合入本地编辑器保存的第三章角色站位和交互点配置。',
+    ],
+  },
+  {
     version: '1.27',
     date: '2026-07-05',
     items: [
@@ -377,6 +385,7 @@ export default class StoryEngine {
     this.collected = {};
     this.inventory = [];
     this.mergeProgress = {};
+    this.revealedCharacters = {};
     this.finished = false;
     this.toast = '';
     this.toastUntil = 0;
@@ -437,6 +446,7 @@ export default class StoryEngine {
     this.collected = {};
     this.inventory = [];
     this.mergeProgress = {};
+    this.revealedCharacters = {};
     this.finished = false;
     if (!options.preserveTransition) {
       this.transition = null;
@@ -576,6 +586,7 @@ export default class StoryEngine {
       this.drawToast();
       return;
     }
+    this.applyCurrentMessageReveal();
     this.activeSpeaker = this.getActiveSpeaker();
     this.drawBackground();
     this.drawScene();
@@ -690,10 +701,27 @@ export default class StoryEngine {
     this.messageQueue = messages.map((item) => ({
       speaker: item.speaker || '提示',
       text: item.text || '',
+      revealCharacter: item.revealCharacter || item.revealCharacters || '',
     }));
     if (shouldAdvance) {
       this.messageQueue.push({ speaker: 'system:advance', text: '' });
     }
+  }
+
+  applyCurrentMessageReveal() {
+    if (!this.messageQueue.length) {
+      return;
+    }
+    const current = this.messageQueue[0];
+    if (!current || !current.revealCharacter) {
+      return;
+    }
+    const names = Array.isArray(current.revealCharacter) ? current.revealCharacter : [current.revealCharacter];
+    names.forEach((name) => {
+      if (name) {
+        this.revealedCharacters[name] = true;
+      }
+    });
   }
 
   consumeQueuedAdvance() {
@@ -1169,6 +1197,9 @@ export default class StoryEngine {
     const w = this.width;
     const entries = scene.characters || [];
     entries.forEach((entry) => {
+      if (entry.showAfterReveal && !this.editor.active && !this.revealedCharacters[entry.name]) {
+        return;
+      }
       if (entry.showAfterStep && !this.editor.active && this.stepIndex < entry.showAfterStep) {
         return;
       }
