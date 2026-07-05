@@ -1078,7 +1078,7 @@ const CHAPTER_THREE = {
       notes: ['铜镜蒙尘', '油灯未燃', '戏服成排'],
       characters: [
         { name: '沈清和', x: 0.15, y: 0.56, wRatio: 0.092, hRatio: 0.38, color: '#31516b', flipX: true },
-        { name: '昭雪', x: 0.74, y: 0.48, wRatio: 0.058, hRatio: 0.22, color: '#d8d1bf', showAfterStep: 3 },
+        { name: '昭雪', x: 0.74, y: 0.48, wRatio: 0.058, hRatio: 0.22, color: '#d8d1bf', showAfterReveal: true },
       ],
       steps: [
         { type: 'dialog', speaker: '玩家', text: '太黑了，什么都看不清。先把油灯点起来。' },
@@ -1113,7 +1113,7 @@ const CHAPTER_THREE = {
               w: 0.14,
               h: 0.12,
               result: [
-                { speaker: '画面', text: '视线从中间扫到左侧，又回到右边。昭雪正立在戏服架最高的横杆上。' },
+                { speaker: '画面', text: '视线从中间扫到左侧，又回到右边。昭雪正立在戏服架最高的横杆上。', revealCharacter: '昭雪' },
                 { speaker: '玩家', text: '昭雪！' },
                 { speaker: '玩家', text: '在别人的地盘也敢乱跑，小心“鬼”把你抓走！' },
                 { speaker: '昭雪', text: '鬼是什么？也能吃吗？' },
@@ -1208,7 +1208,7 @@ const CHAPTER_THREE = {
       characters: [
         { name: '沈清和', x: 0.13, y: 0.56, wRatio: 0.092, hRatio: 0.38, color: '#31516b', flipX: true },
         { name: '昭雪', x: 0.46, y: 0.64, wRatio: 0.058, hRatio: 0.22, color: '#d8d1bf' },
-        { name: '相招', x: 0.68, y: 0.57, wRatio: 0.18, hRatio: 0.38, color: '#273244', showAfterStep: 4 },
+        { name: '相招', x: 0.68, y: 0.57, wRatio: 0.18, hRatio: 0.38, color: '#273244', showAfterReveal: true },
       ],
       steps: [
         {
@@ -1280,7 +1280,7 @@ const CHAPTER_THREE = {
               h: 0.28,
               result: [
                 { speaker: '玩家', text: '昭雪，是你吗？' },
-                { speaker: '相招', text: '哈啊……嗯，你是谁？除了我，居然还有人敢进这间妆阁吗？' },
+                { speaker: '相招', text: '哈啊……嗯，你是谁？除了我，居然还有人敢进这间妆阁吗？', revealCharacter: '相招' },
                 { speaker: '相招', text: '这只小东西叫昭雪？是你的宠物吗？' },
                 { speaker: '玩家', text: '我是大理寺司案，来查案的。你又是谁？你刚刚一直在这？' },
                 { speaker: '相招', text: '原来是官人。我叫相招，在绮云楼演傩戏的伶人。' },

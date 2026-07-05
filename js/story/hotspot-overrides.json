@@ -142,5 +142,107 @@
     "y": 0.3036,
     "w": 0.32,
     "h": 0.34
+  },
+  "chapter-3:dressing-room-entry:5:push-dressing-door": {
+    "x": 0.39,
+    "y": 0.3027,
+    "w": 0.28,
+    "h": 0.3
+  },
+  "chapter-3:dressing-room-dark:3:rouge-dish": {
+    "x": 0.2579,
+    "y": 0.4568,
+    "w": 0.12,
+    "h": 0.04
+  },
+  "chapter-3:dressing-room-dark:1:light-lamp": {
+    "x": 0.1124,
+    "y": 0.3895,
+    "w": 0.14,
+    "h": 0.1
+  },
+  "chapter-3:dressing-room-dark:3:bronze-mirror": {
+    "x": 0.1437,
+    "y": 0.2894,
+    "w": 0.25,
+    "h": 0.12
+  },
+  "chapter-3:dressing-room-dark:2:find-zhaoxue": {
+    "x": 0.6882,
+    "y": 0.4797,
+    "w": 0.14,
+    "h": 0.12
+  },
+  "chapter-3:dressing-room-dark:3:prop-box": {
+    "x": 0.7795,
+    "y": 0.3876,
+    "w": 0.16,
+    "h": 0.12
+  },
+  "chapter-3:dressing-room-dark:3:old-costumes": {
+    "x": 0.5583,
+    "y": 0.2663,
+    "w": 0.28,
+    "h": 0.16
+  },
+  "chapter-3:dressing-room-dark:3:powder-box": {
+    "x": 0.3946,
+    "y": 0.4184,
+    "w": 0.12,
+    "h": 0.06
+  },
+  "chapter-3:dressing-room-secret:5:earring-handkerchief": {
+    "x": 0.4355,
+    "y": 0.4981,
+    "w": 0.14,
+    "h": 0.04
+  },
+  "chapter-3:dressing-room-secret:5:open-drawer": {
+    "x": 0.3914,
+    "y": 0.4977,
+    "w": 0.22,
+    "h": 0.04
+  },
+  "chapter-3:dressing-room-secret:5:unlock-drawer": {
+    "x": 0.4037,
+    "y": 0.4973,
+    "w": 0.2,
+    "h": 0.04
+  },
+  "chapter-3:dressing-room-secret:4:drawer-lock": {
+    "x": 0.4951,
+    "y": 0.4429,
+    "w": 0.14,
+    "h": 0.04
+  },
+  "chapter-3:dressing-room-secret:0:locked-drawer": {
+    "x": 0.3895,
+    "y": 0.5016,
+    "w": 0.2,
+    "h": 0.04
+  },
+  "chapter-3:dressing-room-secret:0:unlocked-drawer": {
+    "x": 0.4031,
+    "y": 0.5033,
+    "w": 0.18,
+    "h": 0.04
+  },
+  "chapter-3:dressing-room-secret:4:base-groove": {
+    "x": 0.3428,
+    "y": 0.3883,
+    "w": 0.1,
+    "h": 0.08
+  },
+  "chapter-3:dressing-room-secret:4:mirror-base": {
+    "x": 0.079,
+    "y": 0.4175,
+    "w": 0.36,
+    "h": 0.04
+  },
+  "chapter-3:dressing-room-secret:1:mirror-base-paper": {
+    "x": 0.1793,
+    "y": 0.432,
+    "w": 0.22,
+    "h": 0.04
   }
 }
