@@ -244,5 +244,137 @@
     "y": 0.432,
     "w": 0.22,
     "h": 0.04
+  },
+  "chapter-4:theater-room-return:8:luthier-key": {
+    "x": 0.2397,
+    "y": 0.4092,
+    "w": 0.14,
+    "h": 0.06
+  },
+  "chapter-4:theater-room-return:5:blocking-map-back": {
+    "x": 0.6645,
+    "y": 0.3044,
+    "w": 0.16,
+    "h": 0.08
+  },
+  "chapter-4:theater-room-return:5:blocking-map-front": {
+    "x": 0.4044,
+    "y": 0.2225,
+    "w": 0.22,
+    "h": 0.08
+  },
+  "chapter-4:theater-room-return:6:ask-feiying-where": {
+    "x": 0.3714,
+    "y": 0.4758,
+    "w": 0.12,
+    "h": 0.08
+  },
+  "chapter-4:theater-room-return:7:meat-plate": {
+    "x": 0.5995,
+    "y": 0.4858,
+    "w": 0.18,
+    "h": 0.1
+  },
+  "chapter-4:old-courtyard:1:old-tree": {
+    "x": 0.3147,
+    "y": 0.2633,
+    "w": 0.32,
+    "h": 0.3
+  },
+  "chapter-4:old-courtyard:1:courtyard-lamp": {
+    "x": 0.0814,
+    "y": 0.4598,
+    "w": 0.16,
+    "h": 0.08
+  },
+  "chapter-4:old-courtyard:2:side-room-door": {
+    "x": 0.7281,
+    "y": 0.3482,
+    "w": 0.16,
+    "h": 0.2
+  },
+  "chapter-4:luthier-room-search:3:new-string": {
+    "x": 0.1688,
+    "y": 0.4835,
+    "w": 0.34,
+    "h": 0.04
+  },
+  "chapter-4:luthier-room-search:3:score-notes": {
+    "x": 0.4295,
+    "y": 0.3217,
+    "w": 0.18,
+    "h": 0.1
+  },
+  "chapter-4:luthier-room-search:4:shenfei-note": {
+    "x": 0.4345,
+    "y": 0.381,
+    "w": 0.16,
+    "h": 0.08
+  },
+  "chapter-4:luthier-room-search:4:folded-red-costume": {
+    "x": 0.7788,
+    "y": 0.5199,
+    "w": 0.2,
+    "h": 0.06
+  },
+  "chapter-4:luthier-room-search:4:red-ribbon": {
+    "x": 0.6008,
+    "y": 0.5271,
+    "w": 0.18,
+    "h": 0.08
+  },
+  "chapter-4:luthier-room-search:4:incense": {
+    "x": 0.4833,
+    "y": 0.4862,
+    "w": 0.12,
+    "h": 0.1
+  },
+  "chapter-4:luthier-room-search:3:instruments": {
+    "x": 0.0902,
+    "y": 0.1783,
+    "w": 0.24,
+    "h": 0.32
+  },
+  "chapter-4:luthier-room-search:3:score-shelf": {
+    "x": 0.4925,
+    "y": 0.3624,
+    "w": 0.26,
+    "h": 0.04
+  },
+  "chapter-4:luthier-room-search:3:tool-table": {
+    "x": 0.1677,
+    "y": 0.5652,
+    "w": 0.36,
+    "h": 0.06
+  },
+  "chapter-4:old-courtyard-rain:3:ask-aying": {
+    "x": 0.6808,
+    "y": 0.4152,
+    "w": 0.18,
+    "h": 0.22
+  },
+  "chapter-4:old-courtyard-rain:3:ask-shenfei": {
+    "x": 0.3202,
+    "y": 0.3371,
+    "w": 0.18,
+    "h": 0.22
+  },
+  "chapter-4:old-courtyard-rain:3:ask-why-here": {
+    "x": 0.2265,
+    "y": 0.3973,
+    "w": 0.18,
+    "h": 0.22
+  },
+  "chapter-4:old-courtyard-rain:1:fresh-footprints": {
+    "x": 0.6166,
+    "y": 0.5663,
+    "w": 0.18,
+    "h": 0.1
+  },
+  "chapter-4:old-courtyard-rain:4:return-room": {
+    "x": 0.7341,
+    "y": 0.2833,
+    "w": 0.16,
+    "h": 0.28
   }
 }

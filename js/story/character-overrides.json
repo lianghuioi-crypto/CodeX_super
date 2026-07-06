@@ -205,5 +205,104 @@
     "rotation": 0,
     "flipX": false,
     "z": 2
+  },
+  "chapter-4:theater-room-return:shen-qinghe": {
+    "x": 0.0747,
+    "y": 0.347,
+    "w": 0.201,
+    "h": 0.3051,
+    "rotation": 0,
+    "flipX": true,
+    "z": 0
+  },
+  "chapter-4:theater-room-return:zhaoxue": {
+    "x": 0.3026,
+    "y": 0.4651,
+    "w": 0.0963,
+    "h": 0.1847,
+    "rotation": 0,
+    "flipX": true,
+    "z": 1
+  },
+  "chapter-4:theater-room-return:xiaoyi": {
+    "x": 0.4779,
+    "y": 0.3957,
+    "w": 0.1236,
+    "h": 0.2616,
+    "rotation": 0,
+    "flipX": false,
+    "z": 2
+  },
+  "chapter-4:theater-room-return:zhanggui": {
+    "x": 0.601,
+    "y": 0.3761,
+    "w": 0.1578,
+    "h": 0.2825,
+    "rotation": 0,
+    "flipX": false,
+    "z": 4
+  },
+  "chapter-4:theater-room-return:xiangzhao": {
+    "x": 0.7136,
+    "y": 0.4733,
+    "w": 0.2872,
+    "h": 0.2229,
+    "rotation": 0,
+    "flipX": false,
+    "z": 3
+  },
+  "chapter-4:old-courtyard:shen-qinghe": {
+    "x": 0.1904,
+    "y": 0.3689,
+    "w": 0.1861,
+    "h": 0.2825,
+    "rotation": 0,
+    "flipX": true,
+    "z": 0
+  },
+  "chapter-4:old-courtyard:zhaoxue": {
+    "x": 0.4049,
+    "y": 0.4458,
+    "w": 0.104,
+    "h": 0.1995,
+    "rotation": 0,
+    "flipX": false,
+    "z": 1
+  },
+  "chapter-4:old-courtyard:xiangzhao": {
+    "x": 0.5233,
+    "y": 0.449,
+    "w": 0.2641,
+    "h": 0.205,
+    "rotation": 0,
+    "flipX": false,
+    "z": 2
+  },
+  "chapter-4:luthier-room-search:shen-qinghe": {
+    "x": 0.0807,
+    "y": 0.3584,
+    "w": 0.201,
+    "h": 0.3051,
+    "rotation": 0,
+    "flipX": true,
+    "z": 0
+  },
+  "chapter-4:luthier-room-search:xiangzhao": {
+    "x": 0.2799,
+    "y": 0.4711,
+    "w": 0.289,
+    "h": 0.2243,
+    "rotation": 0,
+    "flipX": true,
+    "z": 2
+  },
+  "chapter-4:luthier-room-search:zhaoxue": {
+    "x": 0.7981,
+    "y": 0.4591,
+    "w": 0.0963,
+    "h": 0.1847,
+    "rotation": 0,
+    "flipX": true,
+    "z": 1
   }
 }
