@@ -98,7 +98,17 @@ const STORY_ATLAS = {
   },
 };
 
+const ASSET_PRELOAD_TIMEOUT_MS = 12000;
+
 const CHANGELOG = [
+  {
+    version: '1.29',
+    date: '2026-07-06',
+    items: [
+      '修复 GitHub Pages 线上版本偶发卡在资源加载 11/12，无法进入剧情的问题。',
+      '图片预加载增加单资源超时兜底，慢资源先使用占位图进入体验，后台加载完成后仍会恢复为正式图片。',
+    ],
+  },
   {
     version: '1.28',
     date: '2026-07-05',
@@ -885,24 +895,55 @@ export default class StoryEngine {
     const image = this.createImage();
     this.assetTotal += 1;
     const promise = new Promise((resolve) => {
-      const finish = (failed) => {
+      let resolved = false;
+      let timeoutId = 0;
+      const resolveOnce = () => {
+        if (resolved) {
+          return;
+        }
+        resolved = true;
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+        }
+        resolve(image);
+      };
+      const finish = (failed, timedOut = false) => {
+        if (image.loaded) {
+          resolveOnce();
+          return;
+        }
+        if (image.failed && !(image.timedOut && !failed)) {
+          resolveOnce();
+          return;
+        }
+        if (image.timedOut && !failed) {
+          image.timedOut = false;
+          image.failed = false;
+          image.loaded = true;
+          this.assetFailed = Math.max(0, this.assetFailed - 1);
+          this.assetLoaded += 1;
+          resolveOnce();
+          return;
+        }
         if (image.loaded || image.failed) {
-          resolve(image);
+          resolveOnce();
           return;
         }
         if (failed) {
           image.failed = true;
+          image.timedOut = timedOut;
           this.assetFailed += 1;
           this.assetErrors.push(src);
         } else {
           image.loaded = true;
           this.assetLoaded += 1;
         }
-        resolve(image);
+        resolveOnce();
       };
 
       image.onload = () => finish(false);
       image.onerror = () => finish(true);
+      timeoutId = setTimeout(() => finish(true, true), ASSET_PRELOAD_TIMEOUT_MS);
     });
     promises.push(promise);
     image.src = src;
