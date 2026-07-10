@@ -26,6 +26,8 @@ LAN: http://192.168.x.x:8788/web/index.html
 
 同一 Wi-Fi 下的手机或电脑打开这个地址即可进入主页面，选择“局域网联机”。
 
+注意：GitHub Pages 只能运行静态页面，不能创建局域网房间。局域网联机必须打开 `node server.js` 打印出来的 `http://局域网IP:8788/web/index.html` 地址。
+
 ### 微信小游戏版
 
 1. 打开微信开发者工具。
