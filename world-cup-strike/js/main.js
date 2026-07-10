@@ -62,6 +62,25 @@ const DIFFICULTIES = [
   { key: 'hard', name: '困难的对手', short: '困难', force: 1.12, accuracy: 0.83, defense: 0.55, power: 1.12, think: 0.52 },
   { key: 'nightmare', name: '噩梦级对手', short: '噩梦', force: 1.28, accuracy: 0.96, defense: 0.78, power: 1.28, think: 0.38 }
 ]
+const LAN_AI_TEAM = {
+  id: 1001,
+  short: 'AI',
+  name: '局域网AI',
+  main: '#111111',
+  sub: '#ffdf4d',
+  text: '#ffffff'
+}
+
+function makeLanPlayerTeam(name, seed) {
+  return {
+    id: 2000 + seed,
+    short: seed % 2 ? 'P2' : 'P1',
+    name,
+    main: seed % 2 ? '#ff5b7e' : '#2f80ff',
+    sub: '#ffffff',
+    text: '#ffffff'
+  }
+}
 
 function pickTextColor(color) {
   const hex = color.replace('#', '')
@@ -100,11 +119,36 @@ class WorldCupStrike {
     this.nightmareUnlocked = this.readStorageFlag(STORAGE_KEYS.nightmare)
     this.difficultyKey = 'easy'
     this.difficultyButtons = []
-    this.startTeamSelect()
+    this.homeButtons = []
+    this.lanButtons = []
+    this.lanSession = null
+    this.lanStatus = '请选择联机方式'
+    this.lanRoomId = ''
+    this.lanSearchStart = 0
+    this.playerName = this.makePlayerName()
+    this.startHome()
     if (typeof window !== 'undefined') window.__worldCupGame = this
     if (typeof globalThis !== 'undefined') globalThis.__worldCupGame = this
     this.bindInput()
     this.loop()
+  }
+
+  startHome() {
+    this.mode = 'home'
+    this.players = []
+    this.ball = null
+    this.selected = null
+    this.winner = null
+    this.message = ''
+    this.messageTimer = 0
+    this.screenShake = 0
+    this.clock = 0
+    this.confetti = []
+    this.effects = []
+    this.homeButtons = []
+    this.lanButtons = []
+    this.tournamentPopup = null
+    this.closeLanSocket()
   }
 
   startTeamSelect() {
@@ -125,6 +169,11 @@ class WorldCupStrike {
       this.teamIndex = TEAM.player.id
     }
     if (this.difficultyKey === 'nightmare' && !this.nightmareUnlocked) this.difficultyKey = 'hard'
+  }
+
+  makePlayerName() {
+    const suffix = Math.floor(1000 + Math.random() * 9000)
+    return `玩家${suffix}`
   }
 
   chooseTeam(team) {
@@ -172,6 +221,164 @@ class WorldCupStrike {
     return DIFFICULTIES.filter((item) => item.key !== 'nightmare' || this.nightmareUnlocked)
   }
 
+  startLanMenu() {
+    this.mode = 'lan'
+    this.lanView = 'menu'
+    this.lanStatus = '同一 Wi-Fi 下运行 node server.js 后即可匹配'
+    this.lanRoomId = ''
+    this.lanButtons = []
+    this.winner = null
+    this.selected = null
+    this.closeLanSocket()
+  }
+
+  getLanSocketUrl() {
+    if (typeof location === 'undefined') return ''
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    return `${protocol}//${location.host}/ws`
+  }
+
+  ensureLanSocket(onReady) {
+    if (isWechatGame || typeof WebSocket === 'undefined') {
+      this.lanStatus = '当前环境暂不支持局域网 WebSocket'
+      return
+    }
+    if (this.lanSocket && this.lanSocket.readyState === WebSocket.OPEN) {
+      onReady && onReady()
+      return
+    }
+    const url = this.getLanSocketUrl()
+    this.lanStatus = `连接联机服务：${url}`
+    this.lanSocket = new WebSocket(url)
+    this.lanSocket.onopen = () => {
+      this.lanStatus = '联机服务已连接'
+      onReady && onReady()
+    }
+    this.lanSocket.onmessage = (event) => this.handleLanMessage(event.data)
+    this.lanSocket.onerror = () => {
+      this.lanStatus = '未连接到局域网服务，请先运行 node server.js'
+    }
+    this.lanSocket.onclose = () => {
+      if (this.mode === 'lan' && this.lanView !== 'matched') this.lanStatus = '联机服务已断开'
+    }
+  }
+
+  closeLanSocket() {
+    if (this.lanSocket) {
+      try {
+        this.lanSocket.close()
+      } catch (error) {}
+    }
+    this.lanSocket = null
+    this.lanSession = null
+    this.lanSearchStart = 0
+  }
+
+  sendLan(type, payload) {
+    if (!this.lanSocket || this.lanSocket.readyState !== WebSocket.OPEN) return false
+    this.lanSocket.send(JSON.stringify({ type, name: this.playerName, ...payload }))
+    return true
+  }
+
+  createLanRoom() {
+    this.ensureLanSocket(() => {
+      this.lanView = 'waiting'
+      this.lanStatus = '正在创建房间...'
+      this.sendLan('createRoom', {})
+    })
+  }
+
+  joinLanRoom() {
+    let roomId = ''
+    if (typeof window !== 'undefined' && typeof window.prompt === 'function') {
+      roomId = (window.prompt('请输入房间ID') || '').trim().toUpperCase()
+    }
+    if (!roomId) {
+      this.lanStatus = '请输入有效房间ID'
+      return
+    }
+    this.ensureLanSocket(() => {
+      this.lanView = 'joining'
+      this.lanStatus = `正在查找房间 ${roomId}`
+      this.sendLan('joinRoom', { roomId })
+    })
+  }
+
+  startQuickMatch() {
+    this.ensureLanSocket(() => {
+      this.lanView = 'searching'
+      this.lanSearchStart = Date.now()
+      this.lanStatus = '自由匹配中，30秒后无人加入将匹配AI'
+      this.sendLan('quickMatch', {})
+    })
+  }
+
+  handleLanMessage(raw) {
+    let message = null
+    try {
+      message = JSON.parse(raw)
+    } catch (error) {
+      return
+    }
+    if (message.type === 'roomCreated') {
+      this.lanRoomId = message.roomId
+      this.lanStatus = `房间已创建：${message.roomId}，等待对手加入`
+    } else if (message.type === 'error') {
+      this.lanStatus = message.message || '联机操作失败'
+      this.lanView = 'menu'
+    } else if (message.type === 'matched') {
+      this.startLanPvpMatch(message)
+    } else if (message.type === 'peerShot') {
+      this.applyRemoteShot(message)
+    }
+  }
+
+  startLanPvpMatch(message) {
+    const isHost = message.role === 'host'
+    this.lanSession = {
+      type: 'pvp',
+      roomId: message.roomId,
+      role: message.role,
+      localSide: isHost ? 'player' : 'rival',
+      remoteName: message.opponentName || '局域网玩家'
+    }
+    TEAM = {
+      player: makeLanPlayerTeam(isHost ? this.playerName : this.lanSession.remoteName, 2),
+      rival: makeLanPlayerTeam(isHost ? this.lanSession.remoteName : this.playerName, 3)
+    }
+    this.mode = 'versus'
+    this.versusTime = 0
+    this.message = ''
+    this.messageTimer = 0
+    this.effects = []
+    this.confetti = []
+    this.screenShake = 0
+    for (let i = 0; i < 80; i += 1) this.addConfetti(rand(0, WIDTH), rand(-HEIGHT, 0))
+  }
+
+  startLanAiMatch() {
+    this.closeLanSocket()
+    this.lanSession = {
+      type: 'ai',
+      roomId: 'AI',
+      localSide: 'player',
+      remoteName: '局域网AI'
+    }
+    TEAM = {
+      player: makeLanPlayerTeam(this.playerName, 2),
+      rival: LAN_AI_TEAM
+    }
+    this.difficultyKey = this.difficultyKey === 'easy' ? 'normal' : this.difficultyKey
+    this.mode = 'versus'
+    this.versusTime = 0
+    this.message = ''
+    this.messageTimer = 0
+    this.effects = []
+    this.confetti = []
+    this.screenShake = 0
+    for (let i = 0; i < 80; i += 1) this.addConfetti(rand(0, WIDTH), rand(-HEIGHT, 0))
+  }
+
   moveTeamSelection(step) {
     if (this.teamSlide) return
     const total = ALL_TEAMS.length
@@ -191,7 +398,9 @@ class WorldCupStrike {
     this.state = 'aim'
     this.winner = null
     this.turnCount = 1
-    this.message = '选择我方球员，拖拽弹射'
+    this.message = this.lanSession && this.lanSession.type === 'pvp' && this.lanSession.localSide !== 'player'
+      ? '等待对手开球'
+      : '选择我方球员，拖拽弹射'
     this.messageTimer = 2.4
     this.aiTimer = 0
     this.selected = null
@@ -627,6 +836,14 @@ class WorldCupStrike {
   }
 
   onPointerStart(point) {
+    if (this.mode === 'home') {
+      this.handleHomeTap(point.x, point.y)
+      return
+    }
+    if (this.mode === 'lan') {
+      this.handleLanTap(point.x, point.y)
+      return
+    }
     if (this.mode === 'select') {
       this.pointer = {
         active: true,
@@ -649,11 +866,13 @@ class WorldCupStrike {
     if (this.mode !== 'match') return
     if (this.winner) {
       if (this.currentTournamentMatch) this.returnToTournamentAfterMatch()
+      else if (this.lanSession) this.startHome()
       else this.startTeamSelect()
       return
     }
-    if (this.turn !== 'player' || this.state !== 'aim') return
-    const picked = this.pickAlivePlayer(point.x, point.y, 'player')
+    const side = this.getControllableSide()
+    if (this.turn !== side || this.state !== 'aim') return
+    const picked = this.pickAlivePlayer(point.x, point.y, side)
     if (!picked) return
     this.selected = picked
     this.pointer = {
@@ -666,6 +885,7 @@ class WorldCupStrike {
   }
 
   onPointerMove(point) {
+    if (this.mode === 'home' || this.mode === 'lan') return
     if (this.mode === 'select') {
       if (!this.selectionDrag) return
       this.pointer.x = point.x
@@ -680,6 +900,7 @@ class WorldCupStrike {
   }
 
   onPointerEnd() {
+    if (this.mode === 'home' || this.mode === 'lan') return
     if (this.mode === 'select') {
       this.handleSelectGesture()
       this.pointer.active = false
@@ -692,7 +913,13 @@ class WorldCupStrike {
     this.pointer.active = false
   }
 
+  getControllableSide() {
+    if (this.lanSession && this.lanSession.type === 'pvp') return this.lanSession.localSide
+    return 'player'
+  }
+
   onPointerCancel() {
+    if (this.mode === 'home' || this.mode === 'lan') return
     if (this.mode === 'select') {
       this.selectionDrag = null
       return
@@ -721,6 +948,27 @@ class WorldCupStrike {
       } else if (button.action === 'groupNext') {
         this.groupViewIndex = (this.groupViewIndex + 1) % GROUP_NAMES.length
       }
+      return
+    }
+  }
+
+  handleHomeTap(x, y) {
+    for (const button of this.homeButtons) {
+      if (!this.pointInRect(x, y, button)) continue
+      if (button.action === 'worldCup') this.startTeamSelect()
+      else if (button.action === 'lan') this.startLanMenu()
+      return
+    }
+  }
+
+  handleLanTap(x, y) {
+    for (const button of this.lanButtons) {
+      if (!this.pointInRect(x, y, button)) continue
+      if (button.action === 'back') this.startHome()
+      else if (button.action === 'create') this.createLanRoom()
+      else if (button.action === 'join') this.joinLanRoom()
+      else if (button.action === 'quick') this.startQuickMatch()
+      else if (button.action === 'ai') this.startLanAiMatch()
       return
     }
   }
@@ -785,6 +1033,13 @@ class WorldCupStrike {
   }
 
   launchSelected() {
+    const selectedId = this.selected.id
+    const pointer = {
+      startX: this.pointer.startX,
+      startY: this.pointer.startY,
+      x: this.pointer.x,
+      y: this.pointer.y
+    }
     const dx = this.pointer.startX - this.pointer.x
     const dy = this.pointer.startY - this.pointer.y
     const pull = clamp(Math.hypot(dx, dy), 0, 145 * this.scale)
@@ -801,8 +1056,38 @@ class WorldCupStrike {
     this.state = 'moving'
     this.message = '撞击足球，先进球者获胜！'
     this.messageTimer = 1.3
-    this.addBurst(this.selected.x, this.selected.y, TEAM.player.main, 10)
+    this.addBurst(this.selected.x, this.selected.y, this.selected.team === 'player' ? TEAM.player.main : TEAM.rival.main, 10)
+    if (this.lanSession && this.lanSession.type === 'pvp') {
+      this.sendLan('shot', {
+        roomId: this.lanSession.roomId,
+        bodyId: selectedId,
+        pointer
+      })
+    }
     this.selected = null
+  }
+
+  applyRemoteShot(message) {
+    if (!this.lanSession || this.lanSession.type !== 'pvp' || this.mode !== 'match') return
+    if (this.state !== 'aim') return
+    const pointer = message.pointer || {}
+    const body = this.players.find((p) => p.id === message.bodyId && p.hp > 0)
+    if (!body) return
+    const dx = pointer.startX - pointer.x
+    const dy = pointer.startY - pointer.y
+    const pull = clamp(Math.hypot(dx, dy), 0, 145 * this.scale)
+    if (pull < 14 * this.scale) return
+    const force = pull * 9.4
+    const angle = Math.atan2(dy, dx)
+    body.vx = Math.cos(angle) * force
+    body.vy = Math.sin(angle) * force
+    body.movedThisShot = true
+    this.shotOwner = body
+    this.state = 'moving'
+    this.message = '对手已完成弹射'
+    this.messageTimer = 1.3
+    const color = body.team === 'player' ? TEAM.player.main : TEAM.rival.sub
+    this.addBurst(body.x, body.y, color, 10)
   }
 
   loop() {
@@ -823,7 +1108,13 @@ class WorldCupStrike {
     for (const p of this.players) p.hitFlash = Math.max(0, p.hitFlash - dt)
     this.updateEffects(dt)
 
-    if (this.mode === 'select' || this.mode === 'tournament') return
+    if (this.mode === 'lan' && this.lanView === 'searching' && this.lanSearchStart && Date.now() - this.lanSearchStart > 30000) {
+      this.lanStatus = '超过30秒未找到真人，已匹配局域网AI'
+      this.startLanAiMatch()
+      return
+    }
+
+    if (this.mode === 'home' || this.mode === 'select' || this.mode === 'tournament' || this.mode === 'lan') return
 
     if (this.mode === 'versus') {
       this.versusTime += dt
@@ -840,7 +1131,7 @@ class WorldCupStrike {
 
     if (this.winner) return
 
-    if (this.turn === 'rival' && this.state === 'aim') {
+    if (this.turn === 'rival' && this.state === 'aim' && (!this.lanSession || this.lanSession.type !== 'pvp')) {
       this.aiTimer -= dt
       if (this.aiTimer <= 0) this.fireAiShot()
     }
@@ -1021,7 +1312,12 @@ class WorldCupStrike {
     if (this.turn === 'player') this.turnCount += 1
     this.state = 'aim'
     this.aiTimer = this.turn === 'rival' ? this.getDifficulty().think : 0
-    this.message = this.turn === 'player' ? '我方回合：拖拽一名球员' : '对手回合'
+    const localSide = this.getControllableSide()
+    if (this.lanSession && this.lanSession.type === 'pvp') {
+      this.message = this.turn === localSide ? '本机回合：拖拽一名球员' : '等待对手弹射'
+    } else {
+      this.message = this.turn === 'player' ? '我方回合：拖拽一名球员' : '对手回合'
+    }
     this.messageTimer = 1.4
   }
 
@@ -1149,7 +1445,11 @@ class WorldCupStrike {
     const shakeY = this.screenShake ? rand(-this.screenShake, this.screenShake) : 0
     ctx.translate(shakeX, shakeY)
     this.drawBackground()
-    if (this.mode === 'select') {
+    if (this.mode === 'home') {
+      this.drawHome()
+    } else if (this.mode === 'lan') {
+      this.drawLan()
+    } else if (this.mode === 'select') {
       this.drawTeamSelect()
     } else if (this.mode === 'tournament') {
       this.drawTournament()
@@ -1168,7 +1468,7 @@ class WorldCupStrike {
   }
 
   drawBackground() {
-    if (this.mode === 'select') {
+    if (this.mode === 'select' || this.mode === 'home') {
       this.drawSelectBackground()
       ctx.globalAlpha = 1
       return
@@ -1186,6 +1486,121 @@ class WorldCupStrike {
     ctx.fillText('WORLD CUP', WIDTH * 0.06, HEIGHT * 0.13)
     ctx.fillText('STRIKE', WIDTH * 0.20, HEIGHT * 0.95)
     ctx.globalAlpha = 1
+  }
+
+  drawHome() {
+    this.homeButtons = []
+    this.roundRect(14, 14, WIDTH - 28, HEIGHT - 28, 18 * this.scale, 'rgba(255,255,255,0.16)')
+    this.strokeRoundRect(14, 14, WIDTH - 28, HEIGHT - 28, 18 * this.scale, 'rgba(13,32,60,0.82)', 2)
+
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#102145'
+    ctx.font = `bold ${28 * this.scale}px Arial`
+    ctx.fillText('世界杯弹射', WIDTH * 0.5, HEIGHT * 0.14)
+    ctx.font = `bold ${15 * this.scale}px Arial`
+    ctx.fillText('选择比赛模式', WIDTH * 0.5, HEIGHT * 0.19)
+
+    this.drawTrophy(WIDTH * 0.5, HEIGHT * 0.31, 78 * this.scale)
+    this.drawPatternBall(WIDTH * 0.23, HEIGHT * 0.31, 24 * this.scale)
+    this.drawPatternBall(WIDTH * 0.77, HEIGHT * 0.31, 24 * this.scale)
+
+    const worldCupBtn = { x: WIDTH * 0.12, y: HEIGHT * 0.45, w: WIDTH * 0.76, h: 78 * this.scale, action: 'worldCup' }
+    const lanBtn = { x: WIDTH * 0.12, y: HEIGHT * 0.58, w: WIDTH * 0.76, h: 78 * this.scale, action: 'lan' }
+    this.drawHomeButton(worldCupBtn, '世界杯模式', '单机大赛、完整赛程、AI 难度')
+    this.drawHomeButton(lanBtn, '局域网联机', '创建房间、房间ID、自由匹配')
+    this.homeButtons.push(worldCupBtn, lanBtn)
+
+    ctx.fillStyle = 'rgba(16,33,69,0.72)'
+    ctx.font = `${11 * this.scale}px Arial`
+    ctx.fillText('局域网模式需要同 Wi-Fi 下运行 node server.js', WIDTH * 0.5, HEIGHT * 0.77)
+  }
+
+  drawHomeButton(button, title, subtitle) {
+    const gradient = ctx.createLinearGradient(button.x, button.y, button.x + button.w, button.y + button.h)
+    gradient.addColorStop(0, '#ffdf4d')
+    gradient.addColorStop(0.5, '#24f0a7')
+    gradient.addColorStop(1, '#43b0ff')
+    this.roundRect(button.x, button.y, button.w, button.h, 16 * this.scale, gradient)
+    this.strokeRoundRect(button.x, button.y, button.w, button.h, 16 * this.scale, '#102145', 2)
+    ctx.fillStyle = '#102145'
+    ctx.textAlign = 'left'
+    ctx.font = `bold ${20 * this.scale}px Arial`
+    ctx.fillText(title, button.x + 22 * this.scale, button.y + 32 * this.scale)
+    ctx.font = `${12 * this.scale}px Arial`
+    ctx.fillText(subtitle, button.x + 22 * this.scale, button.y + 55 * this.scale)
+    ctx.textAlign = 'right'
+    ctx.font = `bold ${24 * this.scale}px Arial`
+    ctx.fillText('>', button.x + button.w - 22 * this.scale, button.y + 47 * this.scale)
+  }
+
+  drawLan() {
+    this.lanButtons = []
+    this.drawConfetti()
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#ffffff'
+    ctx.font = `bold ${25 * this.scale}px Arial`
+    ctx.fillText('局域网联机', WIDTH * 0.5, HEIGHT * 0.08)
+
+    this.roundRect(WIDTH * 0.075, HEIGHT * 0.12, WIDTH * 0.85, HEIGHT * 0.16, 16 * this.scale, 'rgba(255,255,255,0.94)')
+    ctx.fillStyle = '#102145'
+    ctx.font = `bold ${15 * this.scale}px Arial`
+    ctx.fillText(this.playerName, WIDTH * 0.5, HEIGHT * 0.165)
+    ctx.font = `${11 * this.scale}px Arial`
+    ctx.fillStyle = '#38536d'
+    const status = this.lanView === 'searching' && this.lanSearchStart
+      ? `${this.lanStatus}（${Math.min(30, Math.floor((Date.now() - this.lanSearchStart) / 1000))}/30）`
+      : this.lanStatus
+    this.wrapText(status, WIDTH * 0.5, HEIGHT * 0.203, WIDTH * 0.74, 14 * this.scale, 'center')
+    if (this.lanRoomId) {
+      ctx.fillStyle = '#e65733'
+      ctx.font = `bold ${18 * this.scale}px Arial`
+      ctx.fillText(`房间ID：${this.lanRoomId}`, WIDTH * 0.5, HEIGHT * 0.255)
+    }
+
+    const buttons = [
+      { y: HEIGHT * 0.34, title: '创建房间', subtitle: '生成房间ID，让同 Wi-Fi 玩家加入', action: 'create', color: '#ffdf4d' },
+      { y: HEIGHT * 0.45, title: '通过房间ID查找', subtitle: '输入对方房间ID加入对战', action: 'join', color: '#24f0a7' },
+      { y: HEIGHT * 0.56, title: '自由匹配', subtitle: '30秒无人匹配则自动对战局域网AI', action: 'quick', color: '#43b0ff' },
+      { y: HEIGHT * 0.67, title: 'AI 练习', subtitle: '立即匹配明确标注的局域网AI', action: 'ai', color: '#ff8a3d' }
+    ]
+    buttons.forEach((item) => {
+      const button = { x: WIDTH * 0.105, y: item.y, w: WIDTH * 0.79, h: 62 * this.scale, action: item.action }
+      this.roundRect(button.x, button.y, button.w, button.h, 14 * this.scale, item.color)
+      this.strokeRoundRect(button.x, button.y, button.w, button.h, 14 * this.scale, '#102145', 2)
+      ctx.fillStyle = '#102145'
+      ctx.textAlign = 'left'
+      ctx.font = `bold ${16 * this.scale}px Arial`
+      ctx.fillText(item.title, button.x + 18 * this.scale, button.y + 25 * this.scale)
+      ctx.font = `${10.5 * this.scale}px Arial`
+      ctx.fillText(item.subtitle, button.x + 18 * this.scale, button.y + 45 * this.scale)
+      this.lanButtons.push(button)
+    })
+
+    const back = { x: WIDTH * 0.31, y: HEIGHT * 0.82, w: WIDTH * 0.38, h: 42 * this.scale, action: 'back' }
+    this.roundRect(back.x, back.y, back.w, back.h, 13 * this.scale, 'rgba(255,255,255,0.9)')
+    this.strokeRoundRect(back.x, back.y, back.w, back.h, 13 * this.scale, '#102145', 2)
+    ctx.fillStyle = '#102145'
+    ctx.textAlign = 'center'
+    ctx.font = `bold ${14 * this.scale}px Arial`
+    ctx.fillText('返回主页', WIDTH * 0.5, back.y + back.h * 0.64)
+    this.lanButtons.push(back)
+  }
+
+  wrapText(text, x, y, maxWidth, lineHeight, align) {
+    ctx.textAlign = align || 'left'
+    let line = ''
+    let currentY = y
+    for (let i = 0; i < text.length; i += 1) {
+      const test = line + text[i]
+      if (ctx.measureText(test).width > maxWidth && line) {
+        ctx.fillText(line, x, currentY)
+        line = text[i]
+        currentY += lineHeight
+      } else {
+        line = test
+      }
+    }
+    if (line) ctx.fillText(line, x, currentY)
   }
 
   drawTeamSelect() {
@@ -1837,9 +2252,11 @@ class WorldCupStrike {
 
     ctx.font = `bold ${11 * this.scale}px Arial`
     ctx.fillStyle = this.turn === 'player' ? '#e65733' : '#6d7891'
-    ctx.fillText(this.turn === 'player' ? '玩家回合' : '等待', WIDTH * 0.22, top + h * 0.68)
+    const playerTurnLabel = this.lanSession && this.lanSession.localSide === 'player' ? '本机回合' : '玩家回合'
+    const rivalTurnLabel = this.lanSession && this.lanSession.type === 'pvp' ? (this.lanSession.localSide === 'rival' ? '本机回合' : '对手回合') : 'AI回合'
+    ctx.fillText(this.turn === 'player' ? playerTurnLabel : '等待', WIDTH * 0.22, top + h * 0.68)
     ctx.fillStyle = this.turn === 'rival' ? '#237ee5' : '#6d7891'
-    ctx.fillText(this.turn === 'rival' ? 'AI回合' : '等待', WIDTH * 0.78, top + h * 0.68)
+    ctx.fillText(this.turn === 'rival' ? rivalTurnLabel : '等待', WIDTH * 0.78, top + h * 0.68)
 
     ctx.fillStyle = '#0f9cc8'
     ctx.beginPath()
@@ -2104,7 +2521,8 @@ class WorldCupStrike {
     ctx.fillStyle = this.winner === 'player' ? '#0f8d5a' : '#2675d8'
     ctx.textAlign = 'center'
     ctx.font = `bold ${28 * this.scale}px Arial`
-    ctx.fillText(this.winner === 'player' ? 'YOU WIN' : 'AI WINS', WIDTH * 0.5, HEIGHT * 0.425)
+    const rivalWinsText = this.lanSession && this.lanSession.type === 'pvp' ? 'RIVAL WINS' : 'AI WINS'
+    ctx.fillText(this.winner === 'player' ? 'YOU WIN' : rivalWinsText, WIDTH * 0.5, HEIGHT * 0.425)
     ctx.font = `bold ${16 * this.scale}px Arial`
     ctx.fillText(this.message, WIDTH * 0.5, HEIGHT * 0.48)
     ctx.font = `${13 * this.scale}px Arial`
