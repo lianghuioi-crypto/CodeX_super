@@ -224,7 +224,9 @@ class WorldCupStrike {
   startLanMenu() {
     this.mode = 'lan'
     this.lanView = 'menu'
-    this.lanStatus = '同一 Wi-Fi 下运行 node server.js 后即可匹配'
+    this.lanStatus = this.isHostedStaticPage()
+      ? '当前是线上静态页，不能创建局域网房间；请在电脑运行 node server.js 后打开终端打印的 LAN 地址'
+      : '同一 Wi-Fi 下运行 node server.js 后即可匹配'
     this.lanRoomId = ''
     this.lanButtons = []
     this.winner = null
@@ -238,9 +240,19 @@ class WorldCupStrike {
     return `${protocol}//${location.host}/ws`
   }
 
+  isHostedStaticPage() {
+    if (typeof location === 'undefined') return false
+    const host = location.hostname || ''
+    return host.endsWith('github.io') || (location.protocol === 'https:' && host !== 'localhost' && host !== '127.0.0.1')
+  }
+
   ensureLanSocket(onReady) {
     if (isWechatGame || typeof WebSocket === 'undefined') {
       this.lanStatus = '当前环境暂不支持局域网 WebSocket'
+      return
+    }
+    if (this.isHostedStaticPage()) {
+      this.lanStatus = '线上静态页没有联机服务器。请在项目目录运行 node server.js，并用 http://局域网IP:8788/web/index.html 打开'
       return
     }
     if (this.lanSocket && this.lanSocket.readyState === WebSocket.OPEN) {
